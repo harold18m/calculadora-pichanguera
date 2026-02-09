@@ -115,6 +115,18 @@ export function usePichanga() {
     setPartidos(1);
   }, []);
 
+  const loadPichanga = useCallback((data: {
+    cancha: number;
+    extrasJson: string;
+    jugadoresJson: string;
+    partidos: number;
+  }) => {
+    setCancha(data.cancha || 0);
+    setExtras(JSON.parse(data.extrasJson || "[]"));
+    setJugadores(JSON.parse(data.jugadoresJson || "[]"));
+    setPartidos(data.partidos || 1);
+  }, []);
+
   return {
     cancha,
     setCancha,
@@ -131,5 +143,6 @@ export function usePichanga() {
     removeJugador,
     togglePago,
     reset,
+    loadPichanga,
   };
 }

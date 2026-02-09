@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { SettingsIcon, SaveIcon, RotateCcwIcon, Loader2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCollector } from "@/hooks/use-collector";
@@ -14,6 +14,7 @@ import { MatchesInput } from "@/components/matches-input";
 import { BreakdownCard } from "@/components/breakdown-card";
 import { WhatsappOutput } from "@/components/whatsapp-output";
 import { HistoryList } from "@/components/history-list";
+import { PichangasListView } from "@/components/pichangas-list-view";
 
 export default function Home() {
   const { config, saveConfig, isConfigured, loaded } = useCollector();
@@ -34,6 +35,7 @@ export default function Home() {
     removeJugador,
     togglePago,
     reset,
+    loadPichanga,
   } = usePichanga();
 
   const [showConfig, setShowConfig] = useState(false);
@@ -41,6 +43,8 @@ export default function Home() {
   const [saved, setSaved] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [historyKey, setHistoryKey] = useState(0);
+  const [currentPichangaId, setCurrentPichangaId] = useState<string | null>(null);
+  const [showListView, setShowListView] = useState(false);
 
   const hasData = calculado.totalBruto > 0 && calculado.totalJugadores > 0;
 
@@ -49,8 +53,13 @@ export default function Home() {
 
     setSaving(true);
     try {
-      const res = await fetch("/api/pichangas", {
-        method: "POST",
+      const url = currentPichangaId
+        ? `/api/pichangas/${currentPichangaId}`
+        : "/api/pichangas";
+      const method = currentPichangaId ? "PUT" : "POST";
+
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           deviceId,
@@ -71,22 +80,47 @@ export default function Home() {
 
       if (res.ok) {
         const data = await res.json();
+        const pichangaId = currentPichangaId || data.id;
+        setCurrentPichangaId(pichangaId);
         setSaved(true);
-        setShareUrl(`${window.location.origin}/pichanga/${data.id}`);
+        setShareUrl(`${window.location.origin}/pichanga/${pichangaId}`);
         setHistoryKey((k) => k + 1);
+        setShowListView(false);
       }
     } catch {
       // Error de red
     } finally {
       setSaving(false);
     }
-  }, [deviceId, isConfigured, hasData, config, cancha, extras, jugadores, partidos, calculado]);
+  }, [deviceId, isConfigured, hasData, config, cancha, extras, jugadores, partidos, calculado, currentPichangaId]);
 
   const handleNewPichanga = useCallback(() => {
     reset();
     setSaved(false);
     setShareUrl(null);
+    setCurrentPichangaId(null);
+    setShowListView(false);
   }, [reset]);
+
+  const handleSelectPichanga = useCallback(async (pichanga: any) => {
+    loadPichanga({
+      cancha: pichanga.cancha,
+      extrasJson: pichanga.extrasJson,
+      jugadoresJson: pichanga.jugadoresJson || "[]",
+      partidos: pichanga.partidos,
+    });
+    setCurrentPichangaId(pichanga.id);
+    setShareUrl(`${window.location.origin}/pichanga/${pichanga.id}`);
+    setShowListView(false);
+    setSaved(true);
+  }, [loadPichanga]);
+
+  // Mostrar lista si no hay datos y no hay pichanga cargada
+  useEffect(() => {
+    if (loaded && isConfigured && !hasData && !currentPichangaId) {
+      setShowListView(true);
+    }
+  }, [loaded, isConfigured, hasData, currentPichangaId]);
 
   if (!loaded) {
     return (
@@ -110,6 +144,44 @@ export default function Home() {
       />
 
       <div className="mx-auto max-w-md px-4 py-6 sm:py-10">
+        {/* Vista de lista inicial */}
+        {showListView && isConfigured && (
+          <>
+            <header className="flex items-center justify-between mb-8">
+              <div>
+                <h1 className="text-xl font-bold tracking-tight">Calculadora Pichanguera</h1>
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  Liquida la cuenta en segundos
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowConfig(true)}
+                aria-label="Configurar recaudador"
+              >
+                <SettingsIcon className="size-5" />
+              </Button>
+            </header>
+
+            <PichangasListView
+              deviceId={deviceId}
+              onSelect={handleSelectPichanga}
+              onNew={handleNewPichanga}
+              onDelete={() => {
+                setHistoryKey((k) => k + 1);
+              }}
+            />
+
+            <footer className="mt-10 text-center text-xs text-muted-foreground">
+              Hecho para los que organizan la pichanga
+            </footer>
+          </>
+        )}
+
+        {/* Vista del formulario */}
+        {!showListView && (
+          <>
         {/* Header */}
         <header className="flex items-center justify-between mb-8">
           <div>
@@ -195,30 +267,31 @@ export default function Home() {
           {/* Botones de acción */}
           {hasData && isConfigured && (
             <div className="flex gap-2">
-              {!saved ? (
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={handleSave}
-                  disabled={saving}
-                >
-                  {saving ? (
-                    <Loader2Icon className="size-4 animate-spin" />
-                  ) : (
-                    <SaveIcon className="size-4" />
-                  )}
-                  {saving ? "Guardando..." : "Guardar y generar enlace"}
-                </Button>
-              ) : (
-                <Button
-                  variant="secondary"
-                  className="flex-1"
-                  onClick={handleNewPichanga}
-                >
-                  <RotateCcwIcon className="size-4" />
-                  Nueva pichanga
-                </Button>
-              )}
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={handleSave}
+                disabled={saving}
+              >
+                {saving ? (
+                  <Loader2Icon className="size-4 animate-spin" />
+                ) : (
+                  <SaveIcon className="size-4" />
+                )}
+                {saving
+                  ? "Guardando..."
+                  : currentPichangaId
+                    ? "Actualizar"
+                    : "Guardar y generar enlace"}
+              </Button>
+              <Button
+                variant="secondary"
+                className="flex-1"
+                onClick={() => setShowListView(true)}
+              >
+                <RotateCcwIcon className="size-4" />
+                Ver lista
+              </Button>
             </div>
           )}
 
@@ -226,10 +299,12 @@ export default function Home() {
           <HistoryList deviceId={deviceId} refreshKey={historyKey} />
         </div>
 
-        {/* Footer */}
-        <footer className="mt-10 text-center text-xs text-muted-foreground">
-          Hecho para los que organizan la pichanga
-        </footer>
+            {/* Footer */}
+            <footer className="mt-10 text-center text-xs text-muted-foreground">
+              Hecho para los que organizan la pichanga
+            </footer>
+          </>
+        )}
       </div>
     </div>
   );
