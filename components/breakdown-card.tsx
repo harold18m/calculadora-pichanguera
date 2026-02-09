@@ -2,13 +2,12 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import type { PichangaCalculado } from "@/hooks/use-pichanga";
-import type { Extra } from "@/hooks/use-pichanga";
+import type { PichangaCalculado, Extra, Jugador } from "@/hooks/use-pichanga";
 
 interface BreakdownCardProps {
   cancha: number;
   extras: Extra[];
-  jugadores: number;
+  jugadores: Jugador[];
   partidos: number;
   calculado: PichangaCalculado;
 }
@@ -18,7 +17,7 @@ function formatSoles(amount: number): string {
 }
 
 export function BreakdownCard({ cancha, extras, jugadores, partidos, calculado }: BreakdownCardProps) {
-  const hasData = calculado.totalBruto > 0 && jugadores > 0;
+  const hasData = calculado.totalBruto > 0 && calculado.totalJugadores > 0;
 
   if (!hasData) {
     return (
@@ -28,7 +27,7 @@ export function BreakdownCard({ cancha, extras, jugadores, partidos, calculado }
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">
-            Ingresa el costo de cancha, los extras y la cantidad de jugadores para ver el cálculo.
+            Ingresa el costo de cancha, los extras y agrega jugadores para ver el cálculo.
           </p>
         </CardContent>
       </Card>
@@ -69,7 +68,7 @@ export function BreakdownCard({ cancha, extras, jugadores, partidos, calculado }
           </div>
           <div className="flex justify-between">
             <span>Jugadores</span>
-            <span className="font-mono">{jugadores}</span>
+            <span className="font-mono">{calculado.totalJugadores}</span>
           </div>
           <div className="flex justify-between">
             <span>Partidos</span>
@@ -95,6 +94,37 @@ export function BreakdownCard({ cancha, extras, jugadores, partidos, calculado }
           <p className="text-xs text-muted-foreground">
             Fondo de reserva: {formatSoles(calculado.fondoReserva)} (sobra del redondeo, para la próxima)
           </p>
+        )}
+
+        {/* Estado de cobro */}
+        {calculado.jugadoresPagaron > 0 && (
+          <>
+            <Separator />
+            <div className="grid gap-1.5 text-sm">
+              <div className="flex justify-between">
+                <span>Pagaron</span>
+                <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                  {calculado.jugadoresPagaron} de {calculado.totalJugadores}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Recaudado</span>
+                <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">
+                  {formatSoles(calculado.totalRecaudado)}
+                </span>
+              </div>
+              {calculado.jugadoresPagaron < calculado.totalJugadores && (
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Falta cobrar</span>
+                  <span className="font-mono">
+                    {formatSoles(
+                      (calculado.totalJugadores - calculado.jugadoresPagaron) * calculado.montoRedondeado
+                    )}
+                  </span>
+                </div>
+              )}
+            </div>
+          </>
         )}
       </CardContent>
     </Card>

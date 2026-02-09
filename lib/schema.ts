@@ -9,6 +9,7 @@ export const pichangas = sqliteTable("pichangas", {
   cancha: real("cancha").notNull(),
   extrasJson: text("extras_json").notNull(), // JSON serializado de Extra[]
   jugadores: integer("jugadores").notNull(),
+  jugadoresJson: text("jugadores_json"), // JSON serializado de Jugador[] (nombre + pagado)
   partidos: integer("partidos").notNull().default(1),
   totalBruto: real("total_bruto").notNull(),
   montoPorCabeza: real("monto_por_cabeza").notNull(),

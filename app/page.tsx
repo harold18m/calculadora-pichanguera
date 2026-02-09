@@ -9,7 +9,7 @@ import { useDeviceId } from "@/hooks/use-device-id";
 import { ConfigModal } from "@/components/config-modal";
 import { CostInput } from "@/components/cost-input";
 import { ExtrasList } from "@/components/extras-list";
-import { PlayersInput } from "@/components/players-input";
+import { PlayersList } from "@/components/players-list";
 import { MatchesInput } from "@/components/matches-input";
 import { BreakdownCard } from "@/components/breakdown-card";
 import { WhatsappOutput } from "@/components/whatsapp-output";
@@ -23,13 +23,16 @@ export default function Home() {
     setCancha,
     extras,
     jugadores,
-    setJugadores,
     partidos,
     setPartidos,
     calculado,
     addExtra,
     updateExtra,
     removeExtra,
+    addJugador,
+    updateJugador,
+    removeJugador,
+    togglePago,
     reset,
   } = usePichanga();
 
@@ -37,9 +40,9 @@ export default function Home() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
-  const [historyKey, setHistoryKey] = useState(0); // para refrescar historial
+  const [historyKey, setHistoryKey] = useState(0);
 
-  const hasData = calculado.totalBruto > 0 && jugadores > 0;
+  const hasData = calculado.totalBruto > 0 && calculado.totalJugadores > 0;
 
   const handleSave = useCallback(async () => {
     if (!deviceId || !isConfigured || !hasData) return;
@@ -56,7 +59,8 @@ export default function Home() {
           metodo: config.metodo,
           cancha,
           extras,
-          jugadores,
+          jugadores: calculado.totalJugadores,
+          jugadoresList: jugadores,
           partidos,
           totalBruto: calculado.totalBruto,
           montoPorCabeza: calculado.montoPorCabeza,
@@ -69,10 +73,10 @@ export default function Home() {
         const data = await res.json();
         setSaved(true);
         setShareUrl(`${window.location.origin}/pichanga/${data.id}`);
-        setHistoryKey((k) => k + 1); // refresca historial
+        setHistoryKey((k) => k + 1);
       }
     } catch {
-      // Error de red -- silenciar
+      // Error de red
     } finally {
       setSaving(false);
     }
@@ -84,7 +88,6 @@ export default function Home() {
     setShareUrl(null);
   }, [reset]);
 
-  // Espera a que se lea localStorage antes de renderizar
   if (!loaded) {
     return (
       <div className="flex min-h-svh items-center justify-center">
@@ -93,7 +96,6 @@ export default function Home() {
     );
   }
 
-  // Si no tiene config, muestra el modal obligatorio
   const modalOpen = !isConfigured || showConfig;
 
   return (
@@ -157,7 +159,14 @@ export default function Home() {
             onUpdate={updateExtra}
             onRemove={removeExtra}
           />
-          <PlayersInput value={jugadores} onChange={setJugadores} />
+          <PlayersList
+            jugadores={jugadores}
+            onAdd={addJugador}
+            onUpdate={updateJugador}
+            onRemove={removeJugador}
+            onTogglePago={togglePago}
+            montoRedondeado={calculado.montoRedondeado}
+          />
           <MatchesInput value={partidos} onChange={setPartidos} />
         </div>
 

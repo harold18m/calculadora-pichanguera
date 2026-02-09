@@ -5,13 +5,13 @@ import { CopyIcon, CheckIcon, Share2Icon, LinkIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CollectorConfig } from "@/hooks/use-collector";
-import type { PichangaCalculado, Extra } from "@/hooks/use-pichanga";
+import type { PichangaCalculado, Extra, Jugador } from "@/hooks/use-pichanga";
 
 interface WhatsappOutputProps {
   config: CollectorConfig;
   cancha: number;
   extras: Extra[];
-  jugadores: number;
+  jugadores: Jugador[];
   partidos: number;
   calculado: PichangaCalculado;
   shareUrl?: string | null;
@@ -25,7 +25,7 @@ function buildMessage(
   config: CollectorConfig,
   cancha: number,
   extras: Extra[],
-  jugadores: number,
+  jugadores: Jugador[],
   partidos: number,
   calculado: PichangaCalculado,
   shareUrl?: string | null
@@ -48,13 +48,33 @@ function buildMessage(
 
   lines.push("─────────────");
   lines.push(`💰 Total: ${formatSoles(calculado.totalBruto)}`);
-  lines.push(`👥 Jugadores: ${jugadores}`);
+  lines.push(`👥 Jugadores: ${calculado.totalJugadores}`);
   lines.push(`💵 Cada uno paga: ${formatSoles(calculado.montoRedondeado)}`);
   lines.push("");
 
   const metodoLabel = config.metodo === "yape" ? "Yape" : "Plin";
   lines.push(`📱 Pagar por ${metodoLabel} a:`);
   lines.push(`${config.nombre} - ${config.celular}`);
+
+  // Estado de pago por jugador
+  const deben = jugadores.filter((j) => !j.pagado);
+  const pagaron = jugadores.filter((j) => j.pagado);
+
+  if (deben.length > 0 && deben.some((j) => j.nombre.trim())) {
+    lines.push("");
+    lines.push("⏳ Deben:");
+    deben.forEach((j) => {
+      lines.push(`• ${j.nombre || "Sin nombre"}`);
+    });
+  }
+
+  if (pagaron.length > 0 && pagaron.some((j) => j.nombre.trim())) {
+    lines.push("");
+    lines.push("✅ Pagaron:");
+    pagaron.forEach((j) => {
+      lines.push(`• ${j.nombre || "Sin nombre"}`);
+    });
+  }
 
   if (calculado.fondoReserva > 0) {
     lines.push("");
@@ -82,7 +102,7 @@ export function WhatsappOutput({
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
 
-  const hasData = calculado.totalBruto > 0 && jugadores > 0;
+  const hasData = calculado.totalBruto > 0 && calculado.totalJugadores > 0;
 
   if (!hasData) return null;
 
@@ -116,7 +136,21 @@ export function WhatsappOutput({
     setTimeout(() => setLinkCopied(false), 2000);
   }
 
-  function handleShare() {
+  const canNativeShare = typeof navigator !== "undefined" && !!navigator.share;
+
+  async function handleNativeShare() {
+    try {
+      await navigator.share({
+        title: "Pichanga - Liquidación",
+        text: message,
+        ...(shareUrl ? { url: shareUrl } : {}),
+      });
+    } catch {
+      // El usuario canceló o no está soportado -- silenciar
+    }
+  }
+
+  function handleWhatsApp() {
     const encoded = encodeURIComponent(message);
     window.open(`https://wa.me/?text=${encoded}`, "_blank");
   }
@@ -124,7 +158,7 @@ export function WhatsappOutput({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Mensaje para WhatsApp</CardTitle>
+        <CardTitle className="text-base">Mensaje para compartir</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
         <pre className="whitespace-pre-wrap text-sm font-mono bg-muted/50 rounded-lg p-4 border text-foreground leading-relaxed">
@@ -160,14 +194,37 @@ export function WhatsappOutput({
             )}
             {copied ? "Copiado" : "Copiar"}
           </Button>
-          <Button
-            className="flex-1"
-            onClick={handleShare}
-          >
-            <Share2Icon className="size-4" />
-            Enviar por WhatsApp
-          </Button>
+
+          {canNativeShare ? (
+            <Button
+              className="flex-1"
+              onClick={handleNativeShare}
+            >
+              <Share2Icon className="size-4" />
+              Compartir
+            </Button>
+          ) : (
+            <Button
+              className="flex-1"
+              onClick={handleWhatsApp}
+            >
+              <Share2Icon className="size-4" />
+              WhatsApp
+            </Button>
+          )}
         </div>
+
+        {/* Si hay share nativo, WhatsApp queda como opción secundaria */}
+        {canNativeShare && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full text-muted-foreground"
+            onClick={handleWhatsApp}
+          >
+            Enviar directo por WhatsApp
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

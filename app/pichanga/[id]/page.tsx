@@ -9,6 +9,12 @@ interface Extra {
   monto: number;
 }
 
+interface Jugador {
+  id: string;
+  nombre: string;
+  pagado: boolean;
+}
+
 function formatSoles(amount: number): string {
   return `S/ ${amount.toFixed(2)}`;
 }
@@ -74,7 +80,11 @@ export default async function PichangaPage({ params }: PageProps) {
   }
 
   const extras: Extra[] = JSON.parse(pichanga.extrasJson || "[]");
+  const jugadoresList: Jugador[] = JSON.parse(pichanga.jugadoresJson || "[]");
   const metodoLabel = pichanga.metodo === "yape" ? "Yape" : "Plin";
+
+  const pagaron = jugadoresList.filter((j) => j.pagado);
+  const deben = jugadoresList.filter((j) => !j.pagado);
 
   return (
     <div className="min-h-svh bg-background">
@@ -107,6 +117,64 @@ export default async function PichangaPage({ params }: PageProps) {
             {pichanga.celularRecaudador}
           </p>
         </div>
+
+        {/* Lista de jugadores */}
+        {jugadoresList.length > 0 && (
+          <div className="rounded-xl border bg-card p-5 mb-4">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-sm font-semibold">Jugadores</h2>
+              <span className="text-xs text-muted-foreground">
+                {pagaron.length} de {jugadoresList.length} pagaron
+              </span>
+            </div>
+
+            {/* Barra de progreso */}
+            <div className="h-2 rounded-full bg-muted overflow-hidden mb-4">
+              <div
+                className="h-full rounded-full bg-emerald-500"
+                style={{
+                  width: `${jugadoresList.length > 0 ? (pagaron.length / jugadoresList.length) * 100 : 0}%`,
+                }}
+              />
+            </div>
+
+            <div className="grid gap-1.5">
+              {deben.length > 0 && deben.some((j) => j.nombre.trim()) && (
+                <>
+                  <p className="text-xs text-muted-foreground font-medium mt-1">Deben</p>
+                  {deben.map((j) => (
+                    <div key={j.id} className="flex items-center justify-between text-sm py-1">
+                      <div className="flex items-center gap-2">
+                        <span className="size-2 rounded-full bg-amber-500" />
+                        <span>{j.nombre || "Sin nombre"}</span>
+                      </div>
+                      <span className="font-mono text-muted-foreground">
+                        {formatSoles(pichanga.montoRedondeado)}
+                      </span>
+                    </div>
+                  ))}
+                </>
+              )}
+
+              {pagaron.length > 0 && pagaron.some((j) => j.nombre.trim()) && (
+                <>
+                  <p className="text-xs text-muted-foreground font-medium mt-2">Pagaron</p>
+                  {pagaron.map((j) => (
+                    <div key={j.id} className="flex items-center justify-between text-sm py-1">
+                      <div className="flex items-center gap-2">
+                        <span className="size-2 rounded-full bg-emerald-500" />
+                        <span className="text-muted-foreground line-through">{j.nombre || "Sin nombre"}</span>
+                      </div>
+                      <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                        {formatSoles(pichanga.montoRedondeado)}
+                      </span>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Desglose */}
         <div className="rounded-xl border bg-card p-5 mb-4">
